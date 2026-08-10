@@ -1,68 +1,316 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useCallback, useMemo, useState } from "react";
+import {
+  Activity,
+  ArrowUpRight,
+  UserCheck,
+  TrendingUp,
+  Users,
+  HeartPulse,
+  Calendar,
+  BarChart3,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { KpiCard } from "@/components/kpi-card";
+import { VisitorsTrendChart, SourceBarChart, NewOldDonut, FollowerLineChart } from "@/components/charts";
+import { UploadDropzone } from "@/components/upload-dropzone";
+import { generateSampleData } from "@/lib/sample-data";
+import { parseCsvFiles } from "@/lib/csv";
+import { computeKpis, formatNumber, formatPercent, formatSigned, mergeData, monthlyVisitors, sourceBreakdown, channelBreakdown } from "@/lib/metrics";
+import type { DashboardData } from "@/lib/types";
+
+export default function DashboardPage() {
+  const [data, setData] = useState<DashboardData>(() => generateSampleData());
+  const [loading, setLoading] = useState(false);
+  const [csvErrors, setCsvErrors] = useState<string[]>([]);
+
+  const merged = useMemo(() => mergeData(data), [data]);
+  const kpis = useMemo(() => computeKpis(data, merged), [data, merged]);
+  const monthly = useMemo(() => monthlyVisitors(merged), [merged]);
+  const sources = useMemo(() => sourceBreakdown(merged), [merged]);
+  const channels = useMemo(() => channelBreakdown(data), [data]);
+
+  const handleFiles = useCallback(async (crm: File | null, smirs: File | null) => {
+    if (!crm && !smirs) {
+      setData(generateSampleData());
+      setCsvErrors([]);
+      return;
+    }
+    setLoading(true);
+    setCsvErrors([]);
+    try {
+      const result = await parseCsvFiles(crm, smirs);
+      if (result.errors.length) setCsvErrors(result.errors);
+      // Merge uploaded data with sample followers/mou/events
+      setData({
+        ...result.data,
+        followers: data.followers,
+        mou: data.mou,
+        events: data.events,
+      });
+    } catch {
+      setCsvErrors(["Gagal memproses file CSV."]);
+    } finally {
+      setLoading(false);
+    }
+  }, [data.followers, data.mou, data.events]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex min-h-screen flex-col bg-background">
+      {/* Header */}
+      <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
+          <div className="flex items-center gap-2">
+            <HeartPulse className="size-5 text-primary" />
+            <h1 className="text-base font-semibold">Dashboard Marketing RS UNIMUS</h1>
+          </div>
+          <Badge variant="outline" className="text-xs">
+            {new Date().toLocaleDateString("id-ID", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+          </Badge>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4">
+        {/* Upload */}
+        <UploadDropzone onFiles={handleFiles} />
+
+        {loading && (
+          <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+            Memproses data...
+          </div>
+        )}
+
+        {csvErrors.length > 0 && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            {csvErrors.map((e, i) => <div key={i}>{e}</div>)}
+          </div>
+        )}
+
+        {!loading && (
+          <>
+            {/* KPI Cards */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <KpiCard
+                title="Total Pengunjung"
+                value={formatNumber(kpis.totalVisitors)}
+                description="12 bulan terakhir"
+                icon={Users}
+                trend={{ value: `${kpis.newVisitors} baru / ${kpis.oldVisitors} lama`, positive: kpis.newRate > 50 }}
+              />
+              <KpiCard
+                title="Pengunjung Baru"
+                value={formatPercent(kpis.newRate)}
+                description="dari total pengunjung"
+                icon={Activity}
+                trend={{ value: `${formatNumber(kpis.newVisitors)} orang`, positive: true }}
+              />
+              <KpiCard
+                title="Lead by Source"
+                value={formatNumber(data.crm.length)}
+                description="total lead CRM"
+                icon={BarChart3}
+              />
+              <KpiCard
+                title="CRM Match Rate"
+                value={formatPercent(kpis.matchRate)}
+                description={`${formatNumber(kpis.matchedCount)} pasien teridentifikasi`}
+                icon={UserCheck}
+                trend={{ value: `${kpis.matchedCount} matched`, positive: kpis.matchRate > 40 }}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <KpiCard
+                title="MOU Visitors"
+                value={formatNumber(kpis.totalMouVisitors)}
+                description="total dari kerjasama MOU"
+                icon={TrendingUp}
+              />
+              <KpiCard
+                title="Event Leads"
+                value={formatNumber(kpis.totalEventLeads)}
+                description="lead dari event"
+                icon={Calendar}
+                trend={{ value: `${formatNumber(kpis.totalEventVisitors)} jadi pasien`, positive: true }}
+              />
+              <KpiCard
+                title="Follower Net"
+                value={formatSigned(kpis.followerNet)}
+                description="Instagram + TikTok"
+                icon={ArrowUpRight}
+                trend={{ value: `IG: ${formatSigned(kpis.followerNetIg)} · TT: ${formatSigned(kpis.followerNetTt)}`, positive: kpis.followerNet >= 0 }}
+              />
+              <KpiCard
+                title="Total Event Visitors"
+                value={formatNumber(kpis.totalEventVisitors)}
+                description="konversi dari event"
+                icon={Users}
+              />
+            </div>
+
+            {/* Tabs: Charts & Tables */}
+            <Tabs defaultValue="overview">
+              <TabsList>
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="sources">Source & Channel</TabsTrigger>
+                <TabsTrigger value="followers">Followers</TabsTrigger>
+                <TabsTrigger value="mou">MOU & Event</TabsTrigger>
+              </TabsList>
+
+              {/* Overview */}
+              <TabsContent value="overview" className="space-y-4">
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Trend Pengunjung</CardTitle>
+                      <CardDescription>Per bulan (SMIRS Rawat Jalan)</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <VisitorsTrendChart data={monthly} />
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Baru vs Lama</CardTitle>
+                      <CardDescription>Rasio pengunjung</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <NewOldDonut
+                        data={[
+                          { name: "Baru", value: kpis.newVisitors },
+                          { name: "Lama", value: kpis.oldVisitors },
+                        ]}
+                      />
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
+
+              {/* Sources */}
+              <TabsContent value="sources" className="space-y-4">
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Pengunjung by Source</CardTitle>
+                      <CardDescription>Crosscheck CRM vs SMIRS</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <SourceBarChart data={sources} />
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Channel Breakdown</CardTitle>
+                      <CardDescription>Detail channel CRM</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Channel</TableHead>
+                            <TableHead className="text-right">Lead</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {channels.map((c) => (
+                            <TableRow key={c.channel}>
+                              <TableCell>{c.channel}</TableCell>
+                              <TableCell className="text-right tabular-nums">{formatNumber(c.count)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
+
+              {/* Followers */}
+              <TabsContent value="followers" className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Pertumbuhan Followers</CardTitle>
+                    <CardDescription>Instagram & TikTok - 12 bulan</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <FollowerLineChart data={data.followers} />
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* MOU & Event */}
+              <TabsContent value="mou" className="space-y-4">
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Kerjasama MOU</CardTitle>
+                      <CardDescription>Partner & jumlah pengunjung</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Nama</TableHead>
+                            <TableHead>Partner</TableHead>
+                            <TableHead className="text-right">Visitors</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {data.mou.map((m) => (
+                            <TableRow key={m.id}>
+                              <TableCell className="max-w-[180px] truncate" title={m.name}>{m.name}</TableCell>
+                              <TableCell>{m.partner}</TableCell>
+                              <TableCell className="text-right tabular-nums">{formatNumber(m.visitors)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Event</CardTitle>
+                      <CardDescription>Lead & konversi</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Event</TableHead>
+                            <TableHead className="text-right">Leads</TableHead>
+                            <TableHead className="text-right">Visitors</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {data.events.map((e) => (
+                            <TableRow key={e.id}>
+                              <TableCell className="max-w-[180px] truncate" title={e.name}>{e.name}</TableCell>
+                              <TableCell className="text-right tabular-nums">{formatNumber(e.leads)}</TableCell>
+                              <TableCell className="text-right tabular-nums">{formatNumber(e.visitors)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </>
+        )}
       </main>
     </div>
   );

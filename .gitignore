@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+create_app.md
+.agents
+.kilocode
+.kilo
+dashboard_reference
+
+AGENTS.md
+CLAUDE.md
+README.md
+
